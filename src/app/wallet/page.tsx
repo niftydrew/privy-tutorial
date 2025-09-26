@@ -14,6 +14,8 @@ import { useOutsideClick } from '@/hooks/useOutsideClick';
 import { useSolBalance } from '@/hooks/useSolBalance';
 import { useSplToken } from '@/hooks/useSplToken';
 import { useSolanaMeta, useCustomTokenMeta } from '@/hooks/useTokenMeta';
+import { ReceiveModal } from '@/components/wallet/ReceiveModal';
+import { WithdrawModal } from '@/components/wallet/WithdrawModal';
 
 export default function WalletPage() {
   const { logout, ready, authenticated, user } = usePrivy();
@@ -22,6 +24,8 @@ export default function WalletPage() {
   const [expanded, setExpanded] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [cachedAddress, setCachedAddress] = useState<string | null>(null);
+  const [showReceive, setShowReceive] = useState(false);
+  const [showWithdraw, setShowWithdraw] = useState(false);
 
   const isAuthenticated = ready && authenticated;
   const { activeSolAddress, shortened } = useActiveSolAddress(user);
@@ -157,7 +161,10 @@ export default function WalletPage() {
                   </div>
                 </div>
 
-                <ActionsGrid />
+                <ActionsGrid
+                  onReceive={() => setShowReceive(true)}
+                  onWithdraw={() => setShowWithdraw(true)}
+                />
 
                 <div className='px-5 py-5'>
                   <TokenRow
@@ -198,6 +205,21 @@ export default function WalletPage() {
           </p>
         )}
       </main>
+      {showReceive && (
+        <ReceiveModal
+          address={cachedAddress || activeSolAddress || null}
+          onClose={() => setShowReceive(false)}
+        />
+      )}
+      {showWithdraw && (
+        <WithdrawModal
+          rpcEndpoint={rpcEndpoint}
+          fromAddress={cachedAddress || activeSolAddress || null}
+          mintAddress={splServerAddress || 'D2Ni4P2HLpBvLRfb72z9CRnXLoU23xfBiRVPDGiJpump'}
+          onClose={() => setShowWithdraw(false)}
+          onSuccess={() => setShowWithdraw(false)}
+        />
+      )}
     </div>
   );
 }
