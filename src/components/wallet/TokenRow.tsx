@@ -1,3 +1,5 @@
+import Image from 'next/image';
+
 export function TokenRow(props: {
   logoUrl?: string | null;
   name: string;
@@ -11,7 +13,7 @@ export function TokenRow(props: {
     <div className='flex items-center justify-between mb-2 p-4 bg-black/10 rounded-2xl'>
       <div className='flex items-center gap-3'>
         {logoUrl ? (
-          <img
+          <Image
             src={logoUrl}
             alt={name}
             width={32}

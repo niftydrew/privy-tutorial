@@ -9,10 +9,10 @@ export async function GET() {
     if (!id) {
       return NextResponse.json({ error: 'CUSTOM_TOKEN_ID is not set' }, { status: 500 });
     }
-    const { symbol, icon, usdPrice } = await fetchJupiterTokenMetadata(id);
-    return NextResponse.json({ symbol, icon, usdPrice });
+    const { address, name, symbol, icon, usdPrice } = await fetchJupiterTokenMetadata(id);
+    return NextResponse.json({ address, name, symbol, icon, usdPrice });
   } catch (err) {
     console.error('[api/token/custom]', err);
-    return NextResponse.json({ symbol: null, icon: null, usdPrice: null }, { status: 200 });
+    return NextResponse.json({ address: null, name: null, symbol: null, icon: null, usdPrice: null }, { status: 200 });
   }
 }

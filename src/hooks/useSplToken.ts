@@ -75,6 +75,7 @@ export function useSplToken(opts: {
           }
         }
         let priceValue: number | null = null;
+        // Try Jupiter price by mint
         try {
           const priceRes = await fetch(`https://price.jup.ag/v6/price?ids=${mintStr}`);
           if (priceRes.ok) {
@@ -83,6 +84,7 @@ export function useSplToken(opts: {
             if (typeof p === 'number') priceValue = p;
           }
         } catch {}
+        // Try Jupiter price by symbol as a secondary attempt
         if (priceValue == null && symbol) {
           try {
             const sym = encodeURIComponent(symbol.toUpperCase());
@@ -94,23 +96,6 @@ export function useSplToken(opts: {
             }
           } catch {}
         }
-        try {
-          if (priceValue == null) {
-            const metaAgain = await fetch(`https://tokens.jup.ag/token/${mintStr}`);
-            if (metaAgain.ok) {
-              const meta2 = await metaAgain.json();
-              const cgId = meta2?.extensions?.coingeckoId;
-              if (typeof cgId === 'string' && cgId.length > 0) {
-                const cgRes = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cgId)}&vs_currencies=usd`);
-                if (cgRes.ok) {
-                  const cgJson = await cgRes.json();
-                  const p3 = cgJson?.[cgId]?.usd;
-                  if (typeof p3 === 'number') priceValue = p3;
-                }
-              }
-            }
-          }
-        } catch {}
         if (!cancelled) setPriceUsd(priceValue);
       } catch {
         // ignore

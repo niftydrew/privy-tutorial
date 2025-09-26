@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
 export type TokenMeta = {
+  address: string | null;
+  name: string | null;
   symbol: string | null;
   icon: string | null;
   usdPrice: number | null;
@@ -11,6 +13,8 @@ async function fetchMeta(path: string): Promise<TokenMeta> {
   if (!res.ok) throw new Error(`Fetch failed: ${res.status}`);
   const json = await res.json();
   return {
+    address: typeof json?.address === 'string' ? json.address : null,
+    name: json?.name ?? null,
     symbol: json?.symbol ?? null,
     icon: json?.icon ?? null,
     usdPrice: typeof json?.usdPrice === 'number' ? json.usdPrice : null,
@@ -18,7 +22,7 @@ async function fetchMeta(path: string): Promise<TokenMeta> {
 }
 
 export function useSolanaMeta() {
-  const [data, setData] = useState<TokenMeta>({ symbol: null, icon: null, usdPrice: null });
+  const [data, setData] = useState<TokenMeta>({ address: null, name: null, symbol: null, icon: null, usdPrice: null });
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +51,7 @@ export function useSolanaMeta() {
 }
 
 export function useCustomTokenMeta() {
-  const [data, setData] = useState<TokenMeta>({ symbol: null, icon: null, usdPrice: null });
+  const [data, setData] = useState<TokenMeta>({ address: null, name: null, symbol: null, icon: null, usdPrice: null });
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 

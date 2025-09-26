@@ -9,7 +9,6 @@ import { ActionsGrid } from '@/components/wallet/ActionsGrid';
 import { TokenRow } from '@/components/wallet/TokenRow';
 import { useActiveSolAddress } from '@/hooks/useActiveSolAddress';
 import { useOutsideClick } from '@/hooks/useOutsideClick';
-import { useSolPrice } from '@/hooks/useSolPrice';
 import { useSolBalance } from '@/hooks/useSolBalance';
 import { useSplToken } from '@/hooks/useSplToken';
 import { useSolanaMeta, useCustomTokenMeta } from '@/hooks/useTokenMeta';
@@ -29,13 +28,13 @@ export default function WalletPage() {
   );
 
   // Data hooks
-  const { solPriceUsd: clientSolPrice } = useSolPrice();
   const { symbol: solSymbol, icon: solIcon, usdPrice: solServerPrice } = useSolanaMeta();
   const { solBalance } = useSolBalance({
     isAuthenticated,
     address: activeSolAddress,
     rpcEndpoint,
   });
+  const { address: splServerAddress, name: splServerName, symbol: splSymbol, icon: splLogo, usdPrice: splPriceUsd } = useCustomTokenMeta();
   const {
     balance: splBalance,
     loading: splLoading,
@@ -44,10 +43,9 @@ export default function WalletPage() {
     isAuthenticated,
     ownerAddress: activeSolAddress,
     rpcEndpoint,
-    mintAddress: 'D2Ni4P2HLpBvLRfb72z9CRnXLoU23xfBiRVPDGiJpump',
+    mintAddress: splServerAddress || 'D2Ni4P2HLpBvLRfb72z9CRnXLoU23xfBiRVPDGiJpump',
     fetchMetadata: false,
   });
-  const { symbol: splSymbol, icon: splLogo, usdPrice: splPriceUsd } = useCustomTokenMeta();
 
   // Redirect if unauthenticated when ready
   useEffect(() => {
@@ -72,10 +70,9 @@ export default function WalletPage() {
     );
   }
 
-  const effectiveSolPrice = solServerPrice ?? clientSolPrice ?? null;
   const totalUsd =
-    effectiveSolPrice != null && solBalance != null
-      ? (solBalance * effectiveSolPrice).toFixed(2)
+    solServerPrice != null && solBalance != null
+      ? (solBalance * solServerPrice).toFixed(2)
       : null;
 
   return (
@@ -114,18 +111,28 @@ export default function WalletPage() {
                 <div className='px-5 py-5'>
                   <TokenRow
                     logoUrl={splLogo || undefined}
-                    name={`${splName}${splSymbol ? ` (${splSymbol})` : ''}`}
-                    subtitle={splLoading ? 'Loading…' : splBalance == null ? '—' : `${splBalance.toFixed(4)}`}
+                    name={splServerName || splName}
+                    subtitle={
+                      splLoading
+                        ? 'Loading…'
+                        : splBalance == null
+                        ? '—'
+                        : `${splBalance.toFixed(4)}${splSymbol ? ` ${splSymbol}` : ''}`
+                    }
                     amountValue={splBalance}
                     priceUsd={splPriceUsd}
                   />
 
                   <TokenRow
                     logoUrl={solIcon || undefined}
-                    name={`Solana${solSymbol ? ` (${solSymbol})` : ''}`}
-                    subtitle={solBalance == null ? '— SOL' : `${solBalance.toFixed(4)} SOL`}
+                    name={'Solana'}
+                    subtitle={
+                      solBalance == null
+                        ? `— ${solSymbol ?? 'SOL'}`
+                        : `${solBalance.toFixed(4)} ${solSymbol ?? 'SOL'}`
+                    }
                     amountValue={solBalance ?? null}
-                    priceUsd={effectiveSolPrice}
+                    priceUsd={solServerPrice}
                   />
                 </div>
               </div>

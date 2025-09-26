@@ -27,8 +27,10 @@ export async function fetchJupiterTokenMetadata(queryId: string) {
       (t.symbol && t.symbol.toLowerCase() === lowerId)
   );
   const token = exact ?? list[0];
-  if (!token) return { symbol: null, icon: null, usdPrice: null, raw: [] as JupiterToken[] };
+  if (!token) return { address: null, name: null, symbol: null, icon: null, usdPrice: null, raw: [] as JupiterToken[] };
 
+  const address = typeof token.address === 'string' ? token.address : null;
+  const name = typeof token.name === 'string' ? token.name : null;
   const symbol = typeof token.symbol === 'string' ? token.symbol : null;
   const icon = (typeof token.logoURI === 'string' && token.logoURI) || (typeof token.icon === 'string' && token.icon) || null;
   const usdPrice =
@@ -38,5 +40,5 @@ export async function fetchJupiterTokenMetadata(queryId: string) {
       ? token.price
       : null;
 
-  return { symbol, icon, usdPrice, raw: list };
+  return { address, name, symbol, icon, usdPrice, raw: list };
 }
