@@ -21,9 +21,19 @@ export default function WalletPage() {
   const [signingOut, setSigningOut] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const [cachedAddress, setCachedAddress] = useState<string | null>(null);
 
   const isAuthenticated = ready && authenticated;
   const { activeSolAddress, shortened } = useActiveSolAddress(user);
+  // Cache the last known address to avoid visual flicker when logging out
+  useEffect(() => {
+    if (activeSolAddress) setCachedAddress(activeSolAddress);
+  }, [activeSolAddress]);
+  const displayShortened = useMemo(() => {
+    const addr = cachedAddress || activeSolAddress || '';
+    if (!addr) return shortened;
+    return `${addr.slice(0, 8)}...${addr.slice(-4)}`;
+  }, [cachedAddress, activeSolAddress, shortened]);
   const rpcEndpoint = useMemo(
     () => process.env.NEXT_PUBLIC_SOLANA_RPC || clusterApiUrl('mainnet-beta'),
     []
@@ -97,7 +107,17 @@ export default function WalletPage() {
       ? splBalance * splPriceUsd
       : 0;
   const totalUsd = solUsd + customUsd;
-  const totalsLoading = expanded && (solMetaLoading || customMetaLoading || solBalanceLoading || splLoading);
+  // Show skeleton as soon as expanded, until both price and balance for tokens are available or any loading flag is true
+  const totalsLoading = expanded && (
+    solMetaLoading ||
+    customMetaLoading ||
+    solBalanceLoading ||
+    splLoading ||
+    solServerPrice == null ||
+    splPriceUsd == null ||
+    solBalance == null ||
+    splBalance == null
+  );
 
   return (
     <div className='font-sans min-h-screen p-6'>
@@ -108,7 +128,8 @@ export default function WalletPage() {
             className='w-full max-w-sm rounded-2xl border border-gray-200 bg-white text-black shadow-sm'
           >
             <WalletHeader
-              shortened={shortened}
+              shortened={displayShortened}
+              fullAddress={cachedAddress || activeSolAddress || null}
               signingOut={signingOut}
               onExpand={() => setExpanded((v) => !v)}
               onLogout={async () => {
@@ -130,10 +151,8 @@ export default function WalletPage() {
                       <div className='flex justify-center'>
                         <Skeleton className='h-8 w-32 rounded-xl' />
                       </div>
-                    ) : totalUsd > 0 ? (
-                      `$${totalUsd.toFixed(2)}`
                     ) : (
-                      '—'
+                      `$${totalUsd.toFixed(2)}`
                     )}
                   </div>
                 </div>
@@ -172,7 +191,7 @@ export default function WalletPage() {
           </div>
         </div>
 
-        {!activeSolAddress && (
+        {!activeSolAddress && !signingOut && (
           <p className='mt-3 text-center text-xs text-amber-600'>
             No Solana wallet detected for this user. Sign in again to create an
             embedded wallet, or link a Solana wallet.
