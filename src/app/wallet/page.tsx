@@ -191,7 +191,7 @@ export default function WalletPage() {
           </div>
         </div>
 
-        {!activeSolAddress && !signingOut && (
+        {isAuthenticated && !activeSolAddress && (
           <p className='mt-3 text-center text-xs text-amber-600'>
             No Solana wallet detected for this user. Sign in again to create an
             embedded wallet, or link a Solana wallet.
