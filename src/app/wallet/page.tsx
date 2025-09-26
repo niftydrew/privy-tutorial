@@ -7,6 +7,8 @@ import { clusterApiUrl } from '@solana/web3.js';
 import { WalletHeader } from '@/components/wallet/WalletHeader';
 import { ActionsGrid } from '@/components/wallet/ActionsGrid';
 import { TokenRow } from '@/components/wallet/TokenRow';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { formatCompactAmount } from '@/lib/number';
 import { useActiveSolAddress } from '@/hooks/useActiveSolAddress';
 import { useOutsideClick } from '@/hooks/useOutsideClick';
 import { useSolBalance } from '@/hooks/useSolBalance';
@@ -27,25 +29,41 @@ export default function WalletPage() {
     []
   );
 
-  // Data hooks
-  const { symbol: solSymbol, icon: solIcon, usdPrice: solServerPrice } = useSolanaMeta();
-  const { solBalance } = useSolBalance({
+  // Data hooks (manual refresh; no polling)
+  const { symbol: solSymbol, icon: solIcon, usdPrice: solServerPrice, refresh: refreshSolMeta, loading: solMetaLoading } = useSolanaMeta({ enablePolling: false, initialFetch: false });
+  const { solBalance, refresh: refreshSolBalance, loading: solBalanceLoading } = useSolBalance({
     isAuthenticated,
     address: activeSolAddress,
     rpcEndpoint,
+    enablePolling: false,
+    initialFetch: false,
   });
-  const { address: splServerAddress, name: splServerName, symbol: splSymbol, icon: splLogo, usdPrice: splPriceUsd } = useCustomTokenMeta();
+  const { address: splServerAddress, name: splServerName, symbol: splSymbol, icon: splLogo, usdPrice: splPriceUsd, refresh: refreshCustomMeta, loading: customMetaLoading } = useCustomTokenMeta({ enablePolling: false, initialFetch: false });
   const {
     balance: splBalance,
     loading: splLoading,
     name: splName,
+    refresh: refreshSplBalance,
   } = useSplToken({
     isAuthenticated,
     ownerAddress: activeSolAddress,
     rpcEndpoint,
     mintAddress: splServerAddress || 'D2Ni4P2HLpBvLRfb72z9CRnXLoU23xfBiRVPDGiJpump',
     fetchMetadata: false,
+    enablePolling: false,
+    initialFetch: false,
   });
+
+  // Manual refresh when expanding the wallet
+  useEffect(() => {
+    if (!expanded) return;
+    // Refresh server prices/meta first
+    refreshSolMeta();
+    refreshCustomMeta();
+    // Then refresh balances
+    refreshSolBalance();
+    refreshSplBalance();
+  }, [expanded, refreshSolMeta, refreshCustomMeta, refreshSolBalance, refreshSplBalance]);
 
   // Redirect if unauthenticated when ready
   useEffect(() => {
@@ -70,10 +88,16 @@ export default function WalletPage() {
     );
   }
 
-  const totalUsd =
+  const solUsd =
     solServerPrice != null && solBalance != null
-      ? (solBalance * solServerPrice).toFixed(2)
-      : null;
+      ? solBalance * solServerPrice
+      : 0;
+  const customUsd =
+    splPriceUsd != null && splBalance != null
+      ? splBalance * splPriceUsd
+      : 0;
+  const totalUsd = solUsd + customUsd;
+  const totalsLoading = expanded && (solMetaLoading || customMetaLoading || solBalanceLoading || splLoading);
 
   return (
     <div className='font-sans min-h-screen p-6'>
@@ -86,7 +110,7 @@ export default function WalletPage() {
             <WalletHeader
               shortened={shortened}
               signingOut={signingOut}
-              onExpand={() => !expanded && setExpanded(true)}
+              onExpand={() => setExpanded((v) => !v)}
               onLogout={async () => {
                 try {
                   setSigningOut(true);
@@ -101,8 +125,16 @@ export default function WalletPage() {
             {expanded && (
               <div className='pt-2'>
                 <div className='px-4 pt-4 pb-8 text-center'>
-                  <div className='text-4xl font-semibold tracking-tight'>
-                    {totalUsd ? `$${totalUsd}` : '—'}
+                  <div className='text-4xl font-semibold tracking-tight min-h-[44px]'>
+                    {totalsLoading ? (
+                      <div className='flex justify-center'>
+                        <Skeleton className='h-8 w-32 rounded-xl' />
+                      </div>
+                    ) : totalUsd > 0 ? (
+                      `$${totalUsd.toFixed(2)}`
+                    ) : (
+                      '—'
+                    )}
                   </div>
                 </div>
 
@@ -113,14 +145,13 @@ export default function WalletPage() {
                     logoUrl={splLogo || undefined}
                     name={splServerName || splName}
                     subtitle={
-                      splLoading
-                        ? 'Loading…'
-                        : splBalance == null
+                      splBalance == null
                         ? '—'
-                        : `${splBalance.toFixed(4)}${splSymbol ? ` ${splSymbol}` : ''}`
+                        : `${formatCompactAmount(splBalance, { maximumFractionDigits: 2 })}${splSymbol ? ` ${splSymbol}` : ''}`
                     }
                     amountValue={splBalance}
                     priceUsd={splPriceUsd}
+                    loading={splLoading || customMetaLoading}
                   />
 
                   <TokenRow
@@ -129,10 +160,11 @@ export default function WalletPage() {
                     subtitle={
                       solBalance == null
                         ? `— ${solSymbol ?? 'SOL'}`
-                        : `${solBalance.toFixed(4)} ${solSymbol ?? 'SOL'}`
+                        : `${formatCompactAmount(solBalance, { maximumFractionDigits: 2 })} ${solSymbol ?? 'SOL'}`
                     }
                     amountValue={solBalance ?? null}
                     priceUsd={solServerPrice}
+                    loading={solMetaLoading || solBalanceLoading}
                   />
                 </div>
               </div>

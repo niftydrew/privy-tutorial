@@ -5,8 +5,10 @@ export function useSolBalance(opts: {
   isAuthenticated: boolean;
   address: string | undefined;
   rpcEndpoint: string;
+  enablePolling?: boolean;
+  initialFetch?: boolean;
 }) {
-  const { isAuthenticated, address, rpcEndpoint } = opts;
+  const { isAuthenticated, address, rpcEndpoint, enablePolling = true, initialFetch = true } = opts;
   const [solBalance, setSolBalance] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -29,10 +31,15 @@ export function useSolBalance(opts: {
   }, [isAuthenticated, address, rpcEndpoint]);
 
   useEffect(() => {
-    fetchBalance();
-    const id = setInterval(fetchBalance, 90_000);
-    return () => clearInterval(id);
-  }, [fetchBalance]);
+    if (initialFetch) fetchBalance();
+    let id: ReturnType<typeof setInterval> | undefined;
+    if (enablePolling) {
+      id = setInterval(fetchBalance, 90_000);
+    }
+    return () => {
+      if (id) clearInterval(id);
+    };
+  }, [fetchBalance, enablePolling, initialFetch]);
 
   return { solBalance, loading, refresh: fetchBalance };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Connection, PublicKey, type ParsedAccountData } from '@solana/web3.js';
 
 export function useSplToken(opts: {
@@ -7,8 +7,10 @@ export function useSplToken(opts: {
   rpcEndpoint: string;
   mintAddress: string;
   fetchMetadata?: boolean;
+  enablePolling?: boolean;
+  initialFetch?: boolean;
 }) {
-  const { isAuthenticated, ownerAddress, rpcEndpoint, mintAddress, fetchMetadata = true } = opts;
+  const { isAuthenticated, ownerAddress, rpcEndpoint, mintAddress, fetchMetadata = true, enablePolling = true, initialFetch = true } = opts;
   const splMint = useMemo(() => new PublicKey(mintAddress), [mintAddress]);
 
   const [balance, setBalance] = useState<number | null>(null);
@@ -21,41 +23,43 @@ export function useSplToken(opts: {
   const [metaLoading, setMetaLoading] = useState<boolean>(false);
 
   // Balance
-  useEffect(() => {
-    let cancelled = false;
-    async function fetchSpl() {
-      try {
-        if (!isAuthenticated || !ownerAddress) {
-          setBalance(null);
-          return;
-        }
-        setLoading(true);
-        const connection = new Connection(rpcEndpoint, 'confirmed');
-        const owner = new PublicKey(ownerAddress);
-        const result = await connection.getParsedTokenAccountsByOwner(owner, { mint: splMint });
-        let ui = 0;
-        if (result.value.length > 0) {
-          for (const { account } of result.value) {
-            const data = account.data as ParsedAccountData;
-            const parsed = (data as unknown as { parsed?: { info?: { tokenAmount?: { uiAmount?: number } } } }).parsed;
-            const uiAmount = parsed?.info?.tokenAmount?.uiAmount;
-            if (typeof uiAmount === 'number') ui += uiAmount;
-          }
-        }
-        if (!cancelled) setBalance(ui);
-      } catch {
-        if (!cancelled) setBalance(null);
-      } finally {
-        if (!cancelled) setLoading(false);
+  const refresh = useCallback(async () => {
+    try {
+      if (!isAuthenticated || !ownerAddress) {
+        setBalance(null);
+        return;
       }
+      setLoading(true);
+      const connection = new Connection(rpcEndpoint, 'confirmed');
+      const owner = new PublicKey(ownerAddress);
+      const result = await connection.getParsedTokenAccountsByOwner(owner, { mint: splMint });
+      let ui = 0;
+      if (result.value.length > 0) {
+        for (const { account } of result.value) {
+          const data = account.data as ParsedAccountData;
+          const parsed = (data as unknown as { parsed?: { info?: { tokenAmount?: { uiAmount?: number } } } }).parsed;
+          const uiAmount = parsed?.info?.tokenAmount?.uiAmount;
+          if (typeof uiAmount === 'number') ui += uiAmount;
+        }
+      }
+      setBalance(ui);
+    } catch {
+      setBalance(null);
+    } finally {
+      setLoading(false);
     }
-    fetchSpl();
-    const id = setInterval(fetchSpl, 180_000);
-    return () => {
-      cancelled = true;
-      clearInterval(id);
-    };
   }, [isAuthenticated, ownerAddress, rpcEndpoint, splMint]);
+
+  useEffect(() => {
+    if (initialFetch) refresh();
+    let id: ReturnType<typeof setInterval> | undefined;
+    if (enablePolling) {
+      id = setInterval(refresh, 180_000);
+    }
+    return () => {
+      if (id) clearInterval(id);
+    };
+  }, [refresh, enablePolling, initialFetch]);
 
   // Metadata + price (optional)
   useEffect(() => {
@@ -111,5 +115,5 @@ export function useSplToken(opts: {
     };
   }, [splMint, symbol, fetchMetadata]);
 
-  return { balance, loading, name, symbol, logo, priceUsd, metaLoading };
+  return { balance, loading, name, symbol, logo, priceUsd, metaLoading, refresh };
 }
